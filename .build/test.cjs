@@ -25,7 +25,15 @@ app.whenReady().then(async()=>{
   page.sendInputEvent({type:'mouseDown',x:600,y:350,button:'right',clickCount:1})
   await page.executeJavaScript('window.checkHold()')
   page.sendInputEvent({type:'mouseUp',x:600,y:350,button:'right',clickCount:1})
-  await page.executeJavaScript('window.checkRelease()')
+   await page.executeJavaScript('window.checkRelease()')
+  const press=async keyCode=>{
+   for(const type of ['keyDown','keyUp'])page.sendInputEvent({type,keyCode})
+   return page.executeJavaScript(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(document.querySelector('dialog[open] h2')?.textContent||''))))`)
+  }
+  if(await press('P'))throw Error('P still opens menu')
+  if(!(await press('Escape')).includes('Общага Анзора'))throw Error('Escape did not open menu')
+  if(await press('Escape'))throw Error('Escape did not close menu')
+  console.log('Escape menu passed')
  const result=await page.executeJavaScript(`(async()=>{
   const click=q=>document.querySelector(q).click()
    await window.socialCheck()

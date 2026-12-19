@@ -584,12 +584,13 @@ function profile(){
  for(const [pic,label,fn] of apps)tile($('.apps'),pic,label,fn)
 }
 function cam(){s.first=!s.first;pitch=s.first?-.12:-.174;resize();save();toast(s.first?'От первого лица':'От третьего лица • стой и вращай камеру мышью')}
-function menu(){panel('Общага Анзора','WASD — ходить, Shift — бег, пробел — прыжок. Мышь — обзор, V — сменить вид, Esc — курсор. E — действие, F — телефон, F11 — полный экран.<p>ЛКМ — удар. ПКМ — личный жест. Удерживай ПКМ для повтора, двигай мышь для обзора, крути колесо для приближения.</p>Удерживай U, чтобы пописать. У унитаза нажми E, чтобы сходить по-большому.<p>Сутки длятся 18 минут. Прогресс сохраняется автоматически.</p>',[
+function menu(){panel('Общага Анзора','WASD — ходить, Shift — бег, пробел — прыжок. Мышь — обзор, V — сменить вид, Esc — меню или закрыть окно. E — действие, F — телефон, F11 — полный экран.<p>ЛКМ — удар. ПКМ — личный жест. Удерживай ПКМ для повтора, двигай мышь для обзора, крути колесо для приближения.</p>Удерживай U, чтобы пописать. У унитаза нажми E, чтобы сходить по-большому.<p>Сутки длятся 18 минут. Прогресс сохраняется автоматически.</p>',[
   ['Настройки',settings],['Сохранить игру',()=>slots(true)],['Загрузить игру',()=>slots(false)],['Главное меню',startMenu],['Выйти из игры',quit]])}
 function act(){if(seated||washing||flow||gesture)return;if(near)near.run();else toast(s.room===9?jobText():'Подойди ближе к предмету или персонажу')}
 for(const [id,fn] of Object.entries({act,cam,map,location:map,bag,menu,profile,hint:act}))$('#'+id).onclick=fn
 let dx=0,dz=0
 onkeydown=e=>{
+ if(e.code==='Escape'&&e.repeat){e.preventDefault();return}
  if(e.target?.matches?.('input,textarea'))return
  if(reclining){if(e.code==='Escape'){e.preventDefault();standUp()}return}
  if(e.code==='F1'){e.preventDefault();if(!e.repeat){prefs.hints=!prefs.hints;applyPrefs()}return}
@@ -609,12 +610,19 @@ onkeydown=e=>{
  if(e.code==='KeyU'){if(!e.repeat)startFlow();return}
  if(flow)return
  if(e.code==='Space'){e.preventDefault();if(!e.repeat&&pos.y===0){velocity=5.8;sound(220,.15,'triangle',520)}}
- if(e.code==='Escape'&&!document.pointerLockElement)menu()
- keys.add(e.code);if(!e.repeat)({KeyE:act,KeyV:cam,KeyM:map,KeyI:bag,KeyP:menu})[e.code]?.()
+ if(e.code==='Escape'){e.preventDefault();menu();return}
+ keys.add(e.code);if(!e.repeat)({KeyE:act,KeyV:cam,KeyM:map,KeyI:bag})[e.code]?.()
 }
 onkeyup=e=>{keys.delete(e.code);if(e.code==='KeyU')stopFlow()}
 onblur=()=>{keys.clear();dx=dz=0;stopFlow();if(gesture?.pat)clearGesture()}
 function lock(){if(playing&&!intro&&!nightScene&&!dialog.open&&!document.pointerLockElement)canvas.requestPointerLock()?.catch(()=>{})}
+// Chromium can consume Escape itself while the canvas owns the pointer.
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement||dialog.open||lockedBeforeDialog||!document.hasFocus())return
+ if(!playing||intro||nightScene||s.report||s.ending||seated||washing||reclining||gesture?.pat||flow)return
+ lockedBeforeDialog=true
+ menu()
+})
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(!document.pointerLockElement){lock();return}
@@ -1241,6 +1249,7 @@ function begin(data){
   pools.length=0;clearGesture()
  s=Object.assign(fresh(),data)
  s.orders??=[];s.parts??=[0,0,0];s.audience??=0
+ s.channel??={shows:0,seconds:0,activity:0,last:s.day,revenue:0}
  if(data.care==null)s.lastStudy=s.day
  initDay()
  if(!s.bribe&&!s.adminGrade)s.study=Math.min(s.study,99)

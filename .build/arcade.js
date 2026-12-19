@@ -39,7 +39,8 @@ function startMatch(live=false){
  notice.textContent=needs().join(' • ')
  dialog.querySelector('h2 button').before(notice)
  const c=$('#arena')
- match={c,ctx:c.getContext('2d'),live,time:60,bullets:[],aim:[820,270],units:[],fire:false,ammo:18,reload:0}
+ match={c,ctx:c.getContext('2d'),live,id:3,t:0,score:0,time:60,bullets:[],aim:[820,270],units:[],fire:false,ammo:18,reload:0}
+ if(live)startBroadcast(match,c)
  for(let i=0;i<10;i++)match.units.push({x:i<5?68:892,y:[270,58,482,169,371][i%5],team:Math.floor(i/5),hp:100,wait:i*.07,angle:i<5?0:Math.PI,index:i})
  c.onpointermove=e=>{
   const b=c.getBoundingClientRect()
@@ -135,7 +136,7 @@ function playMatch(dt){
  for(const b of m.bullets)c.fillRect(b.x-3,b.y-3,6,6)
  c.fillStyle='#13202c';c.fillRect(401,5,158,32)
  c.font='bold 18px Arial';c.fillStyle='white';c.fillText(`${blues}    •    ${Math.ceil(m.time)} с    •    ${reds}`,480,28)
- if(m.live){c.fillStyle='#bc2348';c.fillRect(6,5,170,32);c.fillStyle='white';c.fillText(`В эфире • ${viewers(m)} зр.`,91,28)}
+ if(m.live)updateBroadcast(m)
  c.fillStyle=navy;c.fillRect(370,497,220,38);c.fillStyle=white
  c.fillText(m.units[0].hp<=0?'Ты выбыл • наблюдение':m.reload?'Перезарядка…':`Здоровье ${m.units[0].hp} • ${m.ammo}/18`,480,522)
 }

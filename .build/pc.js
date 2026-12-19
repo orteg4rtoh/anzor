@@ -1,7 +1,7 @@
 const components=[
- ['Процессор',['2 ядра','4 ядра','8 ядер'],400,'+4 зрителя за уровень'],
- ['Видеокарта',['Встроенная','Nova 6 ГБ','Nova 12 ГБ'],600,'+25% дохода за уровень'],
- ['Оперативная память',['4 ГБ','8 ГБ','16 ГБ'],250,'+1 подписчик за каждый завершённый стрим за уровень']
+ ['Процессор',['2 ядра','4 ядра','8 ядер','12 ядер','16 ядер'],400,8],
+ ['Видеокарта',['Встроенная','Nova 6 ГБ','Nova 12 ГБ','Nova 16 ГБ','Nova 24 ГБ'],600,12],
+ ['Оперативная память',['4 ГБ','8 ГБ','16 ГБ','32 ГБ','64 ГБ'],250,4]
 ]
 let parcelBox,parcelAction
 function setupParcel(){
@@ -41,35 +41,44 @@ function unpack(){
  if(o.cart)receiveGoods(o.cart)
  else s.parts[o.part]=o.level
  update();sound(470,.32,'triangle',920)
- panel('📦 Посылка открыта',orderName(o)+`<p>${o.cart?'Покупки в рюкзаке.':'Деталь установлена в ПК.'}</p>`,s.orders.some(delivered)?[['Открыть следующую',unpack]]:[])
+ panel('📦 Посылка открыта',orderName(o)+`<p>${o.cart?'Покупки в рюкзаке.':`Деталь установлена. Качество эфира: ${streamFPS()} FPS.`}</p>`,s.orders.some(delivered)?[['Открыть следующую',unpack]]:[])
 }
-function orderPC(items,price){
+function orderPC(part){
  if(pcBlocked())return computer()
- if(s.money<price)return toast('Не хватает денег')
- if(items.part!=null&&(s.parts[items.part]+1!==items.level||s.orders.some(o=>o.part===items.part)))return hardware()
- const order={...items,due:now()+60}
+ const level=s.parts[part]+1,price=components[part][2]*level
+ if(!components[part][1][level]||s.money<price||s.orders.some(o=>o.part===part))return webHome()
+ const order={part,level,due:now()+60}
  s.money-=price;s.orders.push(order);update()
- panel('Заказ оформлен',`${orderName(order)}<p>Оплачено: ${price} ₽. Через час посылка будет у двери в комнате Анзора. Отслеживание: F → Посылки.</p>`,[['В интернет',webHome],['На рабочий стол',computer]])
+ techWindow('Заказ оформлен',`<article><h3>${orderName(order)} • ${price} ₽</h3>Через час посылка будет у двери в комнате Анзора. Нажми E у коробки, чтобы установить деталь.</article>`)
 }
 const pcBlocked=()=>s.infected||s.visitor&&s.infectAt
-function webHome(){
+function techWindow(title,content){
  if(pcBlocked())return computer()
- panel('🌐 Интернет',`Общага.net • ${s.money} ₽<p>Доставка всех заказов в комнату за 60 игровых минут.</p>`,[
-  ['🛒 Ларёк • еда и подарки',()=>storeCart(true)],['🖥️ Техномир • комплектующие',hardware],
-  ['📦 Мои заказы',()=>{
-   panel('Доставка','<div id="tracking"></div>',[['В интернет',webHome]])
-   $('#tracking').textContent=orderStatus()
-  }],
-  ['📰 Новости общаги',()=>panel('Общага сегодня',scheduleInfo(),[['В интернет',webHome]])],
-  ['На рабочий стол',computer]])
+ showGame('Техномир / '+title,`<nav><button>Каталог</button><button>Мой ПК</button><button>Мои заказы (${s.orders.length})</button><b>${s.money} ₽</b></nav>
+ ${content}<footer><span>Доставка в комнату за 60 игровых минут</span><button>На рабочий стол</button></footer>`)
+ dialog.className='tech'
+ const pages=[webHome,hardware,()=>techWindow('Мои заказы',`<article id="tracking">${orderStatus()}</article>`),computer]
+ dialog.querySelectorAll('nav button,footer button').forEach((b,i)=>{
+  b.onclick=()=>pages[i]()
+  if(b.textContent.startsWith(title))b.className='selected'
+ })
 }
+function webHome(){techCatalog(false)}
 function hardware(){
- if(pcBlocked())return computer()
- const buy=[]
- const info=components.map(([title,models,base,bonus],i)=>{
+ techCatalog(true)
+}
+function techCatalog(installed){
+ const cards=components.map(([title,models,base,boost],i)=>{
   const level=s.parts[i],price=base*(level+1),pending=s.orders.some(o=>o.part===i)
-  if(level<2&&!pending&&s.money>=price)buy.push([`Заказать: ${title} • ${models[level+1]} — ${price} ₽`,()=>orderPC({part:i,level:level+1},price)])
-  return `<p>${title}: ${models[level]}<br><small>${bonus}<br>${pending?'📦 Заказ оформлен':level===2?'Максимальный уровень':`Далее: ${models[level+1]} • ${price} ₽`}</small></p>`
+  const max=level===models.length-1
+  const label=pending?'В доставке':max?'Максимум':price>s.money?`Не хватает ${price-s.money} ₽`:`Заказать • ${price} ₽`
+  return `<article>${icon([Cpu,Fan,MemoryStick][i],48)}<small>${title}</small>
+   <h3>${models[installed||max?level:level+1]}</h3>
+   ${installed?`Уровень ${level} / ${models.length-1}<p>Вклад в эфир: +${boost*level} FPS</p>`:
+   `Сейчас: ${models[level]}<p>${max?'Полностью улучшено':`+${boost} FPS • ${price} ₽`}</p>
+   <button data-part="${i}" ${pending||max||price>s.money?'disabled':''}>${label}</button>`}</article>`
  }).join('')
- panel('Техномир • Мой ПК',`${s.money} ₽ • Доставка за час. Установка при распаковке.${info}`,[...buy,['В интернет',webHome],['На рабочий стол',computer]])
+ techWindow(installed?'Мой ПК':'Каталог',`<header><strong>${streamFPS()} FPS</strong><span>Качество стрима Анзора<br>Плавнее эфир → больше зрителей → выше доход</span></header>
+  <main>${cards}</main>`)
+ for(const b of dialog.querySelectorAll('[data-part]'))b.onclick=()=>orderPC(Number(b.dataset.part))
 }

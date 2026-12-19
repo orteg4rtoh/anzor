@@ -342,11 +342,18 @@ window.route=()=>{
   match.time=0;playMatch(.04);tap('На рабочий стол')
   assert(dialog.className==='desktop','desktop after replay');dialog.close()
   begin(fresh());s.money=3000
-  computer();tap('Интернет');tap('Ларёк')
-  $('[data-add="1"]').click();$('#pay').click()
-  assert(s.money===2975&&!s.groceries[1]&&s.orders.length===1,'online cart')
-  tap('В интернет');tap('Техномир');tap('Заказать: Процессор')
+  computer()
+  assert(!dialog.textContent.includes('Игры')&&$('.desk nav').children.length===8,'desktop shortcuts')
+  tap('Танки');assert(pcGame.id===1&&!pcGame.live&&!$('.airChat'),'direct launch')
+  $('.pcPlay footer button').click()
+  tap('Интернет')
+  assert(!dialog.textContent.match(/Ларёк|Новости/)&&dialog.querySelectorAll('[data-part]').length===3,'hardware shop only')
+  // An old save can still contain a prepaid grocery delivery.
+  s.orders.push({cart:[0,1],due:now()+60});s.money-=25
+  $('[data-part="0"]').click()
   assert(s.money===2575&&!s.parts[0]&&s.orders.length===2,'pc order')
+  tap('Каталог');assert($('[data-part="0"]').disabled&&streamFPS()===24,'pending upgrade')
+  tap('Мои заказы');assert($('#tracking').textContent.includes('Процессор'),'shop tracking')
   dialog.close();begin(JSON.parse(localStorage.anzor3d))
   advance(59);profile();tap('Посылки')
   assert($('#tracking').textContent.includes('Осталось 1 мин.')&&!parcelBox.visible,'tracking')
@@ -355,23 +362,63 @@ window.route=()=>{
   dialog.close();pos.set(1.35,0,3.2);use(0,'Открыть посылку')
   assert(s.groceries[1]===1&&!s.parts[0],'first parcel')
   tap('Открыть следующую')
-  assert(!s.orders.length&&s.parts[0]===1&&!parcelBox.visible,'hardware installed')
+  assert(!s.orders.length&&s.parts[0]===1&&!parcelBox.visible&&streamFPS()===32,'hardware installed')
+  let lastCount=0,lastIncome=0
   for(const name of ['Гонки','Танки','Хоррор']){
    computer();tap('Стрим');tap(name)
    const balance=s.money
+   assert($('.airChat')&&$('.airChat').clientHeight>100&&$('.airChat').clientWidth>190,'chat layout')
+   const initial=viewers(pcGame)
+   assert(initial>lastCount,'returning viewers')
+   lastCount=initial
+   if(!s.channel.shows)assert(initial===3&&pcGame.air.users.join()===chatFriends.join(),'friends first')
+   else assert(pcGame.air.users.length>3,'new users')
    for(let j=0;j<20;j++)runPCGame(pcGame,.05)
-   pcGame.t=15;pcGame.hp=0;runPCGame(pcGame,.05)
+   pcGame.t=15;updateBroadcast(pcGame)
+   assert(pcGame.air.log.childElementCount>1,'chat updates')
+   pcGame.hp=0;runPCGame(pcGame,.05)
    assert(s.money>balance&&s.audience>0,'stream '+name)
+   assert(s.money-balance>lastIncome,'income grows')
+   lastIncome=s.money-balance
    tap('Сыграть ещё раз');assert(pcGame.t===0,'replay '+name)
    $('.pcPlay footer button').click();dialog.close()
   }
+  const savedChannel=JSON.stringify(s.channel)
+  begin(JSON.parse(localStorage.anzor3d))
+  assert(JSON.stringify(s.channel)===savedChannel,'channel persists')
+  const sampleGame={t:15,score:1},normalOnline=viewers(sampleGame)
+  s.parts=[4,4,4]
+  assert(streamFPS()===120&&viewers(sampleGame)>normalOnline,'high FPS attracts viewers')
+  s.parts=[1,0,0];s.day+=5
+  assert(viewers(sampleGame)<normalOnline,'inactive channel')
+  s.day-=5
+  const baseline=JSON.stringify(s)
+  function compareStream(daysOff,level){
+   s=JSON.parse(baseline)
+   s.day+=daysOff;s.parts=[level,level,level]
+   const game={live:true,t:30,score:3}
+   const online=viewers(game),balance=s.money
+   settleStream(game,true)
+   const payout=s.money-balance
+   console.log(`Stream comparison: ${daysOff} days off, ${streamFPS()} FPS, ${online} viewers, ${payout} RUB`)
+   return {online,payout}
+  }
+  const inactive=compareStream(5,0),regular=compareStream(0,0),upgraded=compareStream(0,4)
+  for(const field of ['online','payout'])assert(inactive[field]<regular[field]&&regular[field]<upgraded[field],'stream activity and upgrades: '+field)
+  s=JSON.parse(baseline)
   const beforeStream=s.money
   computer();tap('Стрим');tap('CS');playMatch(.05)
-  assert(match.live,'live CS')
+  assert(match.live&&$('.airChat')&&$('.airChat p'),'live CS')
   match.time=0;match.units[5].hp=0;playMatch(.05)
   assert(s.money>beforeStream&&dialog.textContent.includes('Доход'),'CS payment')
   tap('Сыграть ещё раз');assert(match.live,'CS live replay');stopMatch()
   const afterStream=s.money
+  computer();tap('Стрим');tap('Гонки')
+  dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',cancelable:true}))
+  assert(!pcGame&&!dialog.open&&s.money===afterStream,'Escape cancels stream without menu')
+  computer();tap('CS')
+  dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',cancelable:true}))
+  assert(!match&&!dialog.open,'Escape exits CS without menu')
   startPCGame(0,true);pcGame.hp=0;runPCGame(pcGame,.05)
   assert(s.money===afterStream,'short stream')
   startPCGame(0,false);pcGame.score=13;pcGame.bots.push({x:220,y:549});runPCGame(pcGame,.05)

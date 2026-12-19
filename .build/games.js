@@ -5,13 +5,6 @@ const pcHelp=[
  'WASD — движение, мышь — прицел, ЛКМ или пробел — огонь. Уничтожь 8 танков.',
  'WASD — движение. Собери 3 ключа и вернись к зелёной двери. Избегай тени!'
 ]
-function gameLibrary(live){
- if(pcBlocked())return computer()
- panel(live?'🔴 Стрим':'🎮 Игры',live?`Подписчики: ${s.audience}<p>Выбери игру для эфира. Доход зависит от зрителей и результата. Для выплаты играй хотя бы 10 секунд и закончи партию. Выход по Esc отменяет эфир.</p>`:'Выбери игру',[
-  ...pcTitles.map((name,i)=>[['🏎 Гонки','💥 Танки','🔦 Хоррор'][i]+' • '+name,()=>startPCGame(i,live)]),
-  ['🎯 CS • Рома',()=>launchMatch(live)],
-  ['На рабочий стол',computer]])
-}
 const maze=[
  '################',
  '#....#.........#',
@@ -32,6 +25,7 @@ function startPCGame(id,live){
  const g=pcGame={canvas,c:canvas.getContext('2d'),id,live,t:0,score:0,hp:3,next:0,immune:0,
   p:{x:[340,400,75][id],y:[415,250,75][id]},aim:{x:600,y:250},fire:false,reload:0,shots:[],bots:[],
   pickups:[{x:725,y:75},{x:75,y:425},{x:725,y:425}],ghost:{x:425,y:275}}
+ if(live)startBroadcast(g,canvas)
  $('.pcPlay footer button').onclick=()=>{pcGame=null;keys.clear();computer()}
  canvas.onpointermove=e=>{
   const b=canvas.getBoundingClientRect()
@@ -40,25 +34,13 @@ function startPCGame(id,live){
  canvas.onpointerdown=e=>{canvas.onpointermove(e);canvas.setPointerCapture(e.pointerId);g.fire=true}
  canvas.onlostpointercapture=canvas.onpointerup=()=>g.fire=false
 }
-function viewers(g){
- return 3+4*s.parts[0]+Math.floor(Math.sqrt(s.audience))+g.score*2+Math.floor(g.t/6)
-}
-function settleStream(g,won){
- if(!g.live)return ''
- if(g.t<10)return '<p>Эфир короче 10 секунд • без выплаты</p>'
- const count=viewers(g)
- const income=Math.round(count*(won?5:2)*(1+s.parts[1]*.25))
- const followers=(won?3:1)+s.parts[2]
- s.audience+=followers;s.money+=income;s.earned+=income
- return `<p>Зрителей: ${count} • Подписчики +${followers}<br>Доход: ${income} ₽</p>`
-}
 function finishPCGame(g,won){
  pcGame=null;keys.clear()
  const summary=settleStream(g,won)
  s.joy=clamp(s.joy+(won?12:3));update()
  sound(won?450:260,.42,'triangle',won?900:90)
  panel(won?'Победа!':'Поражение',`${pcTitles[g.id]} • Счёт: ${g.score}`+summary,[
-  ['Сыграть ещё раз',()=>startPCGame(g.id,g.live)],['Выбрать игру',()=>gameLibrary(g.live)],['На рабочий стол',computer]])
+  ['Сыграть ещё раз',()=>startPCGame(g.id,g.live)],['На рабочий стол',computer]])
 }
 function runPCGame(g,dt){
  g.t+=dt;g.immune-=dt
@@ -68,7 +50,7 @@ function runPCGame(g,dt){
  const won=[drive,battle,basement][g.id](g,dt,x/len,y/len)
  if(won||g.hp<=0||g.t>=90)return finishPCGame(g,!!won&&g.hp>0)
  const info=[g.id===2?'🔑 '+g.score+'/3':'♥ '+g.hp+' • '+g.score+'/'+(g.id?8:14),Math.ceil(90-g.t)+' с',...needs()]
- if(g.live)info.unshift('🔴 '+viewers(g)+' зр.')
+ if(g.live)updateBroadcast(g)
  const text=info.join(' • ')
  if($('#pcStatus').textContent!==text)$('#pcStatus').textContent=text
 }

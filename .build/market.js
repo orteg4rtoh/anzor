@@ -41,7 +41,7 @@ function bag(){
 }
 function giftShop(){
  if(s.room!==7||Math.hypot(pos.x-68.1,pos.z-2.94)>1.65)return toast('Подойди к ларьку на улице')
- storeCart(false)
+ storeCart()
 }
 function receiveGoods(cart){
  for(const [i,n] of cart.entries())if(n){
@@ -51,9 +51,9 @@ function receiveGoods(cart){
   stock[key]=(stock[key]||0)+n
  }
 }
-function storeCart(online){
+function storeCart(){
  const cart=goods.map(()=>0)
- panel(online?'Ларёк.рф • Доставка за час':'Ларёк',`<div class="store"><main></main><aside><strong>Корзина</strong><div id="items"></div><footer></footer></aside></div>`,online?[['В интернет',webHome]]:[])
+ panel('Ларёк',`<div class="store"><main></main><aside><strong>Корзина</strong><div id="items"></div><footer></footer></aside></div>`,[])
  dialog.className='market'
  const total=()=>cart.reduce((sum,n,i)=>sum+n*goods[i][2],0)
  function renderCart(){
@@ -62,7 +62,6 @@ function storeCart(online){
   $('#pay').onclick=()=>{
    const sum=total()
    if(!sum||sum>s.money)return
-   if(online)return orderPC({cart},sum)
    if(s.room!==7)return
    receiveGoods(cart)
    s.money-=sum;dialog.close();update();sound(780,.25);toast(`Покупки в рюкзаке • −${sum} ₽`)

@@ -157,24 +157,36 @@ function launchMatch(live=false){
  if(sleeping())return toast('Рома уже спит')
  startMatch(live)
 }
-function desktop(){
+function desktop(live=false){
  showGame('Анзор  /  Рабочий стол',`<div class="desk"><nav class="apps"></nav><main><strong>${format()}</strong><br>День ${s.day}</main></div><footer>◆　Общага OS　　 •　　 Анзор　　 •　　 ${s.money} ₽</footer>`)
  dialog.className='desktop'
- tile($('.desk nav'),'🔐','Админ',adminLogin)
+ const nav=$('.desk nav')
  if(s.infected){
   const pane=$('.desk main')
-  pane.innerHTML='<h3>⚠ Обнаружен вирус</h3><p>Игры и видео заблокированы</p>'
+  tile(nav,'🔐','Админ',adminLogin)
+  pane.innerHTML='<h3>⚠ Обнаружен вирус</h3><p>Игры и стримы заблокированы</p>'
   tile(pane,'🛠','Вызвать мастера • 400 ₽',()=>{
    if(s.money<400)return toast('Не хватает денег')
    s.money-=400;s.infected=false;update();toast('ПК снова работает')
   })
   return
  }
- tile($('.desk nav'),'🎯','CS • Рома',launchMatch)
- tile($('.desk nav'),'🎮','Игры',()=>gameLibrary(false))
- tile($('.desk nav'),'🌐','Интернет',webHome)
- tile($('.desk nav'),'🔴','Стрим',()=>gameLibrary(true))
- tile($('.desk nav'),'🖥️','Мой ПК',hardware)
+ for(const [id,title] of ['Гонки','Танки','Хоррор','CS • Рома'].entries()){
+  tile(nav,icon(gameIcons[id],32),title,()=>id===3?launchMatch(live):startPCGame(id,live))
+  nav.lastChild.title=pcTitles[id]||'Песчаный квартал'
+ }
+ tile(nav,icon(Radio,30),live?'Стрим: вкл.':'Стрим',()=>desktop(!live))
+ tile(nav,icon(ShoppingBag,30),'Интернет-магазин',webHome)
+ tile(nav,icon(Monitor,30),'Мой ПК',hardware)
+ tile(nav,icon(LockKeyhole,28),'Админ',adminLogin)
+ $('.desk').classList.toggle('readyLive',live)
+ $('.desk main').insertAdjacentHTML('beforeend',`<section class="channelCard">
+  <header>${icon(Radio,20)} ${live?'Эфир готов':'Канал Анзора'}</header>
+  <div>Подписчики <b>${s.audience}</b></div><div>Эфиры <b>${s.channel.shows}</b></div>
+  <div>Заработано <b>${s.channel.revenue} ₽</b></div><div>Качество <b>${streamFPS()} FPS</b></div>
+  <small>${live?'Запусти игру с рабочего стола. Для выплаты закончи партию длиной от 10 секунд.':'Для эфира нажми «Стрим», затем открой игру.'}</small>
+  ${live?`<small>${hasFans()?'Чем чаще эфиры, тем больше зрителей.':'Первый эфир увидят только друзья.'} Esc отменяет эфир.</small>`:''}
+ </section>`)
 }
 function adminLogin(){
  desktop()
