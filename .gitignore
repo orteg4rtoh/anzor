@@ -1,0 +1,9 @@
+/Anzor3D/
+/*.zip
+/*.lnk
+node_modules/
+.build/test-data/
+.build/app/game.html
+.build/app/licenses.txt
+.build/speech-*/
+.build/*.onnx*
